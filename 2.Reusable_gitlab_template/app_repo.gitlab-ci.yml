@@ -1,0 +1,30 @@
+include:
+  - project: "platform/ci-templates"
+    ref: "main"
+    file: "/ci-templates/upstream-downstream-template.yml"
+
+variables:
+  IMAGE_TAG: "$CI_COMMIT_SHA"
+  CI_REGISTRY_IMAGE: "registry.gitlab.com/company/app-service"
+  VM_HOST: "1.2.3.4"
+  VM_USER: "deployer"
+  RUN_SECURITY: "true"
+
+checkout_code:
+  extends: .checkout
+
+build_job:
+  extends: .build_jar
+  needs: [checkout_code]
+
+security_scan_job:
+  extends: .security_scan
+  needs: [checkout_code]
+
+docker_build_job:
+  extends: .build_image
+  needs: [build_job]
+
+deploy_to_vm_job:
+  extends: .deploy_to_vm
+  needs: [docker_build_job]

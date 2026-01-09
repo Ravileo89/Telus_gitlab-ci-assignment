@@ -1,0 +1,38 @@
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      when: always
+    - when: never
+
+stages:
+  - security_scan
+  - deploy
+
+security_scan:
+  stage: security_scan
+  image: aquasec/trivy:latest
+  script:
+    - trivy image $CI_REGISTRY_IMAGE:$IMAGE_TAG
+
+deploy_to_vm:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+    - chmod 600 ~/.ssh/id_rsa
+    - ssh-keyscan $VM_HOST >> ~/.ssh/known_hosts
+  script:
+    - |
+      ssh $VM_USER@$VM_HOST "
+        docker pull $CI_REGISTRY_IMAGE:$IMAGE_TAG &&
+        docker stop myapp || true &&
+        docker rm myapp || true &&
+        docker run -d \
+          --name myapp \
+          -p 8080:8080 \
+          $CI_REGISTRY_IMAGE:$IMAGE_TAG
+      "
+  needs:
+    - security_scan

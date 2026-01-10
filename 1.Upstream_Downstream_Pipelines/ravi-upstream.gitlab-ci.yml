@@ -38,3 +38,4 @@ trigger_downstream:
     IMAGE_TAG: $IMAGE_TAG
   needs:
     - docker_build_and_push
+    
